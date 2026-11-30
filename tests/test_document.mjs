@@ -128,7 +128,7 @@ test('Codex is the first default and incomplete OCI does not hide usable provide
 
 test('saved API choices survive startup and an explicit reset clears its model for Codex',async()=>{
  const {createPresentationAiConnection}=await import('../vendor/foundation/presentation-ai-connection.js');
- class Element {constructor(tag){this.tag=tag;this.children=[];this.value='';}append(...children){this.children.push(...children);}addEventListener(){}}
+ class Element {constructor(tag){this.tag=tag;this.children=[];this.value='';}append(...children){this.children.push(...children);}insertBefore(child,other){this.children.splice(this.children.indexOf(other),0,child);}setAttribute(){}addEventListener(){}}
  const doc={createElement:tag=>new Element(tag)},caps={openai:{available:true,model:'openai/gpt-4.1-nano'},oci:{available:false,profiles:[],regions:{},profile:'DEFAULT',region:'',model:'',compartment:''},cli:{available:true,tools:['claude','codex']}};
  let saved;const storage={getItem:()=>saved,setItem:(_,value)=>saved=value};
  const first=createPresentationAiConnection(doc,{storage,loadCapabilities:async()=>caps});await first.ready;
@@ -140,4 +140,31 @@ test('saved API choices survive startup and an explicit reset clears its model f
  next.setDisabled(true);reset.onclick();assert.equal(next.value().provider,'openai');assert.equal(reset.disabled,true);
  next.setDisabled(false);reset.onclick();assert.equal(next.value().provider,'cli');assert.equal(next.value().tool,'codex');assert.equal(next.value().model,'');
  assert.equal(JSON.parse(saved).provider,'cli');
+});
+
+test('CLI model picker preserves custom values and ignores responses after switching tools',async()=>{
+ const {createPresentationAiConnection}=await import('../vendor/foundation/presentation-ai-connection.js');
+ class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.value='';this.events={};}
+  append(...children){this.children.push(...children);}insertBefore(child,other){this.children.splice(this.children.indexOf(other),0,child);}
+  replaceChildren(...children){this.children=children;}setAttribute(){}addEventListener(name,fn){this.events[name]=fn;}focus(){this.focused=true;}
+ }
+ const doc={createElement:tag=>new Element(tag)},caps={openai:{available:true,model:'api-model'},oci:{available:false,profiles:[],regions:{},profile:'DEFAULT',region:'',model:'',compartment:''},cli:{available:true,tools:['codex','claude']}};
+ const requests=[];let saved;
+ const connection=createPresentationAiConnection(doc,{loadCapabilities:async()=>caps,storage:{getItem:()=>null,setItem:(_,value)=>saved=JSON.parse(value)},initial:{model:'my-custom'},loadModels:tool=>new Promise((resolve,reject)=>requests.push({tool,resolve,reject}))});
+ await connection.ready;
+ const panel=connection.root.children.find(c=>c.className==='rf-ai-model-catalog'),picker=panel.children[0].children[1],refresh=panel.children[1],note=panel.children[2];
+ const custom=connection.root.children.find(c=>c.tag==='label'&&c.children[0]==='모델 (비우면 기본값)');
+ assert.equal(requests[0].tool,'codex');assert.equal(refresh.disabled,true);assert.equal(picker.value,'__custom__');assert.equal(custom.hidden,false);
+ connection.setValue({tool:'claude'});assert.equal(connection.value().model,'');assert.equal(requests[1].tool,'claude');
+ requests[0].resolve({tool:'codex',models:[{id:'wrong-provider',label:'Wrong'}]});await new Promise(setImmediate);
+ assert.ok(!picker.children.some(c=>c.value==='wrong-provider'));
+ requests[1].resolve({tool:'claude',models:[{id:'sonnet',label:'Sonnet'}]});await new Promise(setImmediate);
+ picker.value='sonnet';picker.events.change();assert.equal(connection.value().model,'sonnet');assert.equal(saved.model,'sonnet');assert.equal(custom.hidden,true);
+ connection.setDisabled(true);assert.equal(picker.disabled,true);assert.equal(refresh.disabled,true);connection.setDisabled(false);
+ picker.value='__custom__';picker.events.change();assert.equal(custom.hidden,false);assert.equal(custom.children[1].focused,true);
+ custom.children[1].value='custom-model';custom.children[1].events.change();assert.equal(connection.value().model,'custom-model');
+ refresh.onclick();requests[2].reject(Error('목록 조회 실패'));await new Promise(setImmediate);
+ assert.match(note.textContent,/조회 실패/);assert.equal(connection.value().model,'custom-model');assert.equal(refresh.disabled,false);
+ connection.setValue({provider:'openai'});assert.equal(panel.hidden,true);assert.equal(connection.value().model,'api-model');
 });

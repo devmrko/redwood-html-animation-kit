@@ -163,6 +163,10 @@ class AiWorkspaceTest(unittest.TestCase):
    status,body,headers=request('GET','/authored-pages.js',headers={'If-Modified-Since':'Wed, 01 Jan 2098 00:00:00 GMT'})
    self.assertEqual(status,200);self.assertIn(b'current = true',body);self.assertEqual(headers['Cache-Control'],'no-store')
    path='/api/ai/projects/'+self.id+'/propose';self.assertEqual(request('POST',path,{'request':'x'},{'Origin':'https://other.example'})[0],403)
+   with patch.object(self.ws.providers,'models',return_value={'tool':'codex','models':[{'id':'test-model','label':'Test'}],'source':'cli'}) as models:
+    self.assertEqual(request('POST','/api/ai/models',{'tool':'codex'},{'Origin':'https://other.example'})[0],403);models.assert_not_called()
+    status,body,_=request('POST','/api/ai/models',{'tool':'codex'},{'Origin':origin})
+    self.assertEqual(status,200);self.assertEqual(json.loads(body)['models'][0]['id'],'test-model');models.assert_called_once_with('codex')
    capture='/api/ai/projects/'+self.id+'/thumbnail/'+self.base+'/'+self.slide
    self.assertEqual(request('GET',capture)[0],404)
    self.assertEqual(request('POST',capture,{'image':png_fixture()},{'Origin':'https://other.example'})[0],403)

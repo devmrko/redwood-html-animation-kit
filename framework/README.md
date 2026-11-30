@@ -18,6 +18,8 @@ HTML 내용과 페이지별 타이밍은 `examples/animations/index.html`과 `ex
 
 영상 기능은 `presentation-context`(본문·등장 시각·최소 시간), `presentation-subtitles`(읽기 시간·재생 계획·SRT), `presentation-video`(탭 영역 녹화), `presentation-window`(발표 창 제어) 모듈을 사용합니다. DOM과 무관한 자막 계획은 다른 앱에서도 사용할 수 있습니다. `python/presentation_export.py`는 환경 설정·OpenAI 호환 초안·FFmpeg 변환을 담당하며 HTTP 연결은 앱의 `start.py`가 담당합니다. 새 동작은 공통 원본을 수정하고 앱에서는 내용과 연결을 주입합니다.
 
+`presentation-ai-connection`은 선택형 `loadModels(tool)`을 주입받아 CLI 모델 선택 목록을 표시합니다. 반환 형식은 `{tool, models: [{id, label, isDefault?}], source}`입니다. 조회 중·실패·빈 목록에서도 기본 모델과 직접 입력을 유지하며, 프로그램 전환 전의 늦은 응답은 버립니다. 호스트의 `POST /api/ai/models`는 `python/presentation_ai_providers.py`의 `models(tool)`에 연결됩니다. `presentation_ai_models.py`는 [Codex App Server의 `model/list`](https://developers.openai.com/codex/app-server/)와 [Claude 초기화 응답의 `models`](https://code.claude.com/docs/en/agent-sdk/typescript#sdkcontrolinitializeresponse)를 읽고, 인증·계정 정보는 반환하지 않습니다. 사용자 장표와 분리한 임시 폴더에서 실행하며 생성 턴은 시작하지 않습니다. Python 표준 라이브러리만 사용하며, 조회는 최대 25초 뒤 실패 처리하고 프로세스를 정리합니다. OpenAI 호환 API·OCI 모델 목록 조회는 이 인터페이스의 현재 구현에 포함하지 않습니다.
+
 시나리오 생성기는 `presentation-document`의 버전 1 JSON 계약을 사용합니다. `createDocumentFromScenario`는 기본 구성을 만들고 `validatePresentationProject`는 문서·사진 참조·형식을 검증합니다. `presentation-document-view`는 프로젝트와 DOM 마운트·테마를 받아 공통 재생기를 만듭니다. `presentation-project-store`는 IndexedDB 저장에 선택형 transport를 주입받습니다. HTTP 주소는 앱의 `app/project-store.js`가 연결합니다.
 
 ```js

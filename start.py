@@ -283,6 +283,11 @@ class PresentationHandler(http.server.SimpleHTTPRequestHandler):
             return
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if self.path=='/api/ai/models':
+                if not 0<length<=2000:raise ValueError('모델 조회 요청 크기를 확인해 주세요.')
+                payload=json.loads(self.rfile.read(length))
+                if not isinstance(payload,dict):raise ValueError('모델 조회 형식을 확인해 주세요.')
+                self.json_response(self.ai_workspace().providers.models(payload.get('tool')));return
             thumbnail=re.fullmatch(r'/api/ai/projects/('+PROJECT_ID+r')/thumbnail/([a-f0-9]{40})/([A-Za-z0-9_-]{1,100})',self.path)
             if thumbnail:
                 if not 0<length<=2800100:raise ValueError('썸네일 용량을 확인해 주세요.')

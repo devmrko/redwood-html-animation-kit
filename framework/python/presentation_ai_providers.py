@@ -31,9 +31,13 @@ def cli_error_message(stdout,stderr):
     return 'AI CLI 요청이 실패했습니다. 해당 CLI의 로그인·모델·권한 설정을 확인해 주세요.'
 
 
+def cli_environment():
+    return {k:v for k,v in os.environ.items() if k in ('PATH','HOME','USER','SHELL','TMPDIR','LANG','LC_ALL','SYSTEMROOT','APPDATA','LOCALAPPDATA','CODEX_HOME','XDG_CONFIG_HOME')}
+
+
 def cli_run(command,*,cwd,input=None,timeout=180):
     # The CLI sees a disposable empty folder, never this project's .env or private assets.
-    env={k:v for k,v in os.environ.items() if k in ('PATH','HOME','USER','SHELL','TMPDIR','LANG','LC_ALL','SYSTEMROOT','APPDATA','LOCALAPPDATA','CODEX_HOME','XDG_CONFIG_HOME')}
+    env=cli_environment()
     try:
         result=subprocess.run(command,cwd=cwd,input=input,text=True,capture_output=True,timeout=timeout,env=env)
     except subprocess.TimeoutExpired:raise RuntimeError('AI 응답 시간이 초과됐습니다. 요청을 줄이고 다시 시도해 주세요.') from None
@@ -45,6 +49,16 @@ def cli_run(command,*,cwd,input=None,timeout=180):
 
 class PresentationAiProviders:
     def __init__(self,root):self.root=Path(root)
+
+    def models(self, tool):
+        from .presentation_ai_models import read_cli_models
+        if tool not in ('codex','claude'):raise ValueError('지원하지 않는 CLI입니다.')
+        executable=shutil.which(tool)
+        if not executable:raise ValueError('선택한 CLI가 설치돼 있지 않습니다.')
+        try:
+            with tempfile.TemporaryDirectory(prefix='presentation-ai-models-') as work:
+                return read_cli_models(tool,executable,work,cli_environment())
+        except OSError:raise RuntimeError('CLI 모델 조회를 실행하지 못했습니다. 설치·로그인을 확인하거나 직접 입력해 주세요.') from None
 
     def capabilities(self):
         values=load_env_values(self.root/'.env');settings=load_settings(self.root/'.env')
